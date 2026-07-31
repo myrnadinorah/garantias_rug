@@ -1,12 +1,11 @@
-"""Usa la API de Google Gemini (capa gratuita) para redactar, a partir de los
+"""Usa la API de Groq (capa gratuita) para redactar, a partir de los
 datos ya extraídos (JSON de Syntage + campos parseados de la boleta), un
 resumen ejecutivo del prospecto y un resumen pulido por cada gravamen."""
 import json
 
-from google import genai
-from google.genai import types
+from groq import Groq
 
-MODEL_NAME = "gemini-2.0-flash"
+MODEL_NAME = "llama-3.3-70b-versatile"
 
 SUMMARY_SCHEMA = {
     "type": "object",
@@ -65,12 +64,16 @@ nombres, fechas, folios ni cláusulas.
 omitas ni lo inventes.
 - Fechas en formato "DD de mes de AAAA".
 - Sé conciso: resume, no copies el texto legal completo en los campos narrativos.
-"""
+
+Responde ÚNICAMENTE con un objeto JSON válido que siga exactamente este esquema (sin texto \
+adicional, sin markdown fences):
+{schema}
+""".format(schema=json.dumps(SUMMARY_SCHEMA, ensure_ascii=False, indent=2))
 
 
 def generate_ai_summary(api_key: str, rfc: str, gravamenes: list[dict]) -> dict:
     """gravamenes: lista de {"indice": int, "garantia": dict, "boleta_fields": dict}"""
-    client = genai.Client(api_key=api_key)
+    client = Groq(api_key=api_key)
 
     payload = [
         {
@@ -87,13 +90,13 @@ def generate_ai_summary(api_key: str, rfc: str, gravamenes: list[dict]) -> dict:
         f"{json.dumps(payload, ensure_ascii=False, indent=2, default=str)}"
     )
 
-    response = client.models.generate_content(
+    response = client.chat.completions.create(
         model=MODEL_NAME,
-        contents=prompt,
-        config=types.GenerateContentConfig(
-            system_instruction=SYSTEM_PROMPT,
-            response_mime_type="application/json",
-            response_schema=SUMMARY_SCHEMA,
-        ),
+        messages=[
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": prompt},
+        ],
+        response_format={"type": "json_object"},
+        temperature=0.2,
     )
-    return json.loads(response.text)
+    return json.loads(response.choices[0].message.content)

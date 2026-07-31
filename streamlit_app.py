@@ -104,11 +104,11 @@ def render_resultados():
 
     generar = st.button("✨ Generar resumen ejecutivo con IA")
     if generar:
-        api_key = st.secrets.get("GEMINI_API_KEY")
+        api_key = st.secrets.get("GROQ_API_KEY")
         if not api_key:
-            st.error("Falta configurar GEMINI_API_KEY en los secretos de la app.")
+            st.error("Falta configurar GROQ_API_KEY en los secretos de la app.")
         else:
-            with st.spinner("Redactando resumen ejecutivo con Gemini..."):
+            with st.spinner("Redactando resumen ejecutivo con IA..."):
                 try:
                     payload = [
                         {
