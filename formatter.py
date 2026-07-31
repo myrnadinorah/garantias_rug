@@ -65,39 +65,39 @@ def format_gravamen(indice: int, garantia: dict, boleta_fields: dict) -> str:
     monto_txt = _fmt_monto(garantia.get("monto"), garantia.get("moneda"))
 
     lineas = [
-        f"Inscripción N.{indice} — {acreedor} (Folio RUG {numero_garantia}) — "
+        f"**Inscripción N.{indice}** — **{acreedor}** (Folio RUG {numero_garantia}) — "
         f"inscripción {estatus} que compromete a {deudores_txt} como deudores solidarios.",
         "",
-        f"Tipo de Garantía Mobiliaria: {_fmt_tipo_garantia(garantia.get('tipoDeGarantia'))}.",
+        f"**Tipo de Garantía Mobiliaria:** {_fmt_tipo_garantia(garantia.get('tipoDeGarantia'))}.",
         "",
-        f"Fecha de celebración: {_fmt_fecha(garantia.get('fechaDeCelebracionDelActoOContrato'))}.",
+        f"**Fecha de celebración:** {_fmt_fecha(garantia.get('fechaDeCelebracionDelActoOContrato'))}.",
         "",
-        f"Fecha de inscripción: {_fmt_fecha(garantia.get('fechaDeInscripcion'))}.",
+        f"**Fecha de inscripción:** {_fmt_fecha(garantia.get('fechaDeInscripcion'))}.",
         "",
-        f"Fecha de terminación: {_fmt_fecha(garantia.get('fechaDeTerminacionDelActoOContrato'))}.",
+        f"**Fecha de terminación:** {_fmt_fecha(garantia.get('fechaDeTerminacionDelActoOContrato'))}.",
     ]
 
     if boleta_fields.get("vigencia"):
-        lineas += ["", f"Vigencia: {boleta_fields['vigencia']}."]
+        lineas += ["", f"**Vigencia:** {boleta_fields['vigencia']}."]
 
     lineas += [
         "",
-        f"Monto Máximo Garantizado: {monto_txt}.",
+        f"**Monto Máximo Garantizado:** {monto_txt}.",
         "",
-        f"Deudores solidarios: {deudores_txt}.",
+        f"**Deudores solidarios:** {deudores_txt}.",
         "",
-        f"Tipo de bien(es): {_fmt_lista(tipos_bien) if tipos_bien else 'No disponible'}.",
+        f"**Tipo de bien(es):** {_fmt_lista(tipos_bien) if tipos_bien else 'No disponible'}.",
         "",
-        f"Bienes Afectados: {garantia.get('descripcionDeLosBienes') or 'No disponible'}",
+        f"**Bienes Afectados:** {garantia.get('descripcionDeLosBienes') or 'No disponible'}",
     ]
 
     acto = boleta_fields.get("acto_juridico")
-    lineas += ["", f"Acto que lo origina: {acto if acto else 'No disponible en la boleta.'}"]
+    lineas += ["", f"**Acto que lo origina:** {acto if acto else 'No disponible en la boleta.'}"]
 
     terminos = boleta_fields.get("terminos_condiciones")
     lineas += [
         "",
-        f"Términos y condiciones: {terminos if terminos else 'No disponible en la boleta.'}",
+        f"**Términos y condiciones:** {terminos if terminos else 'No disponible en la boleta.'}",
     ]
 
     return "\n".join(lineas)

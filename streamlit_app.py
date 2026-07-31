@@ -1,5 +1,6 @@
 import streamlit as st
 
+from ai_summary import generate_ai_summary
 from boleta_parser import extract_text, parse_boleta
 from formatter import format_gravamen
 from selection import select_boletas
@@ -84,10 +85,57 @@ def run_analysis(rfc: str):
         progress.progress(i / len(boletas), text=f"Boleta {i}/{len(boletas)}")
     progress.empty()
 
+    # Persistimos en session_state para que el botón de IA (que provoca un
+    # rerun) no tenga que volver a llamar a la API de Syntage.
+    st.session_state["rfc"] = rfc
+    st.session_state["gravamenes_unicos"] = gravamenes_unicos
+    st.session_state["ai_summary"] = None
+
+
+def render_resultados():
+    gravamenes_unicos = st.session_state.get("gravamenes_unicos")
+    if not gravamenes_unicos:
+        return
+
+    rfc = st.session_state.get("rfc", "")
+    st.subheader(f"Gravámenes analizados: {len(gravamenes_unicos)}")
+
+    ai_summary = st.session_state.get("ai_summary")
+
+    generar = st.button("✨ Generar resumen ejecutivo con IA")
+    if generar:
+        api_key = st.secrets.get("GEMINI_API_KEY")
+        if not api_key:
+            st.error("Falta configurar GEMINI_API_KEY en los secretos de la app.")
+        else:
+            with st.spinner("Redactando resumen ejecutivo con Gemini..."):
+                try:
+                    payload = [
+                        {
+                            "indice": idx,
+                            "garantia": item["garantia"],
+                            "boleta_fields": item.get("boleta_fields", {}),
+                        }
+                        for idx, item in enumerate(gravamenes_unicos, start=1)
+                    ]
+                    ai_summary = generate_ai_summary(api_key, rfc, payload)
+                    st.session_state["ai_summary"] = ai_summary
+                except Exception as exc:  # noqa: BLE001
+                    st.error(f"No se pudo generar el resumen con IA: {exc}")
+
+    if ai_summary:
+        st.markdown("### Resumen ejecutivo")
+        st.info(ai_summary.get("resumen_general", ""))
+        resumen_por_indice = {
+            g["indice"]: g["resumen_markdown"] for g in ai_summary.get("gravamenes", [])
+        }
+    else:
+        resumen_por_indice = {}
+
     for idx, item in enumerate(gravamenes_unicos, start=1):
         garantia = item["garantia"]
         boleta_fields = item.get("boleta_fields", {})
-        texto = format_gravamen(idx, garantia, boleta_fields)
+        texto = resumen_por_indice.get(idx) or format_gravamen(idx, garantia, boleta_fields)
         with st.container(border=True):
             st.markdown(texto.replace("\n", "  \n"))
 
@@ -107,6 +155,8 @@ def main():
             st.error("Ingresa un RFC.")
         else:
             run_analysis(rfc)
+
+    render_resultados()
 
     with st.sidebar:
         if st.button("Cerrar sesión"):
