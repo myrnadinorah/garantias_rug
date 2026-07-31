@@ -2,10 +2,47 @@
 datos ya extraídos (JSON de Syntage + campos parseados de la boleta), un
 resumen ejecutivo del prospecto y un resumen pulido por cada gravamen."""
 import json
+import re
 
 from groq import Groq
 
 MODEL_NAME = "llama-3.3-70b-versatile"
+
+# El free tier de Groq limita a 12,000 tokens/minuto. Algunas boletas (sobre
+# todo factoraje financiero) traen decenas de "Folio Fiscal: <uuid>" o textos
+# legales larguísimos que no aportan nada al resumen ejecutivo; se comprimen
+# antes de armar el payload para no exceder ese límite.
+MAX_TEXT_CHARS = 600
+FOLIO_FISCAL_RE = re.compile(r"Folio Fiscal:\s*([0-9A-Fa-f-]{8,})")
+
+
+def _compact_text(value):
+    if not isinstance(value, str):
+        return value
+
+    folios = FOLIO_FISCAL_RE.findall(value)
+    if len(folios) > 3:
+        muestra = ", ".join(folios[:3])
+        return f"{len(folios)} folios fiscales de derechos de cobro (muestra: {muestra}, ...)."
+
+    if len(value) > MAX_TEXT_CHARS:
+        return value[:MAX_TEXT_CHARS].rstrip() + "... [truncado]"
+
+    return value
+
+
+def _compact_garantia(garantia: dict) -> dict:
+    return {
+        key: _compact_text(val) if isinstance(val, str) else val
+        for key, val in garantia.items()
+    }
+
+
+def _compact_boleta_fields(boleta_fields: dict) -> dict:
+    return {
+        key: _compact_text(val) if isinstance(val, str) else val
+        for key, val in boleta_fields.items()
+    }
 
 SUMMARY_SCHEMA = {
     "type": "object",
@@ -78,8 +115,8 @@ def generate_ai_summary(api_key: str, rfc: str, gravamenes: list[dict]) -> dict:
     payload = [
         {
             "indice": item["indice"],
-            "garantia": item["garantia"],
-            "boleta_fields": item.get("boleta_fields", {}),
+            "garantia": _compact_garantia(item["garantia"]),
+            "boleta_fields": _compact_boleta_fields(item.get("boleta_fields", {})),
         }
         for item in gravamenes
     ]
